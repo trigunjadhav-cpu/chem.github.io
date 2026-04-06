@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Empirical Formula Calculator with Structure Visualization</title>
+    <script src="https://unpkg.com/@rdkit/rdkit@2023.9.4/dist/RDKit_minimal.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0;
+            min-height: 600px;
+        }
+
+        .input-section, .output-section {
+            padding: 40px;
+        }
+
+        .input-section {
+            background: #f8f9ff;
+        }
+
+        .output-section {
+            background: #fff;
+            border-left: 1px solid #eee;
+        }
+
+        .input-group {
+            margin-bottom: 25px;
+        }
+
+        .input-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .input-row {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        select, input {
+            padding: 12px 15px;
+            border: 2px solid #e1e5e9;
+            border-radius: 10px;
+            font-size: 16px;
+            transition: all 0.3s ease;
+            flex: 1;
+        }
+
+        select:focus, input:focus {
+            outline: none;
+            border-color: #4facfe;
+            box-shadow: 0 0 0 3px rgba(79, 172, 254, 0.1);
+        }
+
+        .unit-selector {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .unit-btn {
+            padding: 12px 20px;
+            border: 2px solid #e1e5e9;
+            background: white;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 500;
+        }
+
+        .unit-btn.active {
+            background: #4facfe;
+            color: white;
+            border-color: #4facfe;
+        }
+
+        .add-element {
+            background: #10b981;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: all 0.3s ease;
+            margin-top: 10px;
+        }
+
+        .add-element:hover {
+            background: #059669;
+            transform: translateY(-2px);
+        }
+
+        .remove-element {
+            background: #ef4444;
+            color: white;
+            border: none;
+            padding: 8px 12px;
+            border-radius: 50%;
+            cursor: pointer;
+            margin-left: 10px;
+            font-size: 14px;
+        }
+
+        .calculate-btn {
+            width: 100%;
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+            border: none;
+            padding: 18px;
+            border-radius: 15px;
+            font-size: 18px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-top: 20px;
+        }
+
+        .calculate-btn:hover:not(:disabled) {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 25px rgba(79, 172, 254, 0.4);
+        }
+
+        .calculate-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .results {
+            margin-top: 30px;
+        }
+
+        .result-box {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 25px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .formula {
+            font-size: 2.5em;
+            font-weight: 700;
+            margin-bottom: 10px;
+        }
+
+        .toggle-steps {
+            background: none;
+            border: 2px solid #4facfe;
+            color: #4facfe;
+            padding: 10px 20px;
+            border-radius: 25px;
+            cursor: pointer;
+            margin-top: 15px;
+            transition: all 0.3s ease;
+            width: 100%;
+        }
+
+        .toggle-steps:hover {
+            background: #4facfe;
+            color: white;
+        }
+
+        .steps {
+            margin-top: 20px;
+            display: none;
+        }
+
+        .step {
+            background: #f0f9ff;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 10px;
+            border-left: 4px solid #4facfe;
+            font-size: 0.9em;
+        }
+
+        .structure-container {
+            margin-top: 30px;
+            text-align: center;
+            min-height: 300px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #structureCanvas {
+            border: 1px solid #ddd;
+            border-radius: 10px;
+            width: 300px;
+            height: 300px;
+        }
+
+        .warning {
+            background: #fef3c7;
+            border: 1px solid #f59e0b;
+            color: #92400e;
+            padding: 15px;
+            border-radius: 10px;
+            margin: 20px 0;
+        }
+
+        .error {
+            background: #fee2e2;
+            border: 1px solid #ef4444;
+            color: #dc2626;
+            padding: 15px;
+            border-radius: 10px;
+            margin: 20px 0;
+        }
+
+        @media (max-width: 768px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #4facfe;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🧪 Empirical Formula Calculator</h1>
+            <p>Enter elemental composition and visualize chemical structures</p>
+        </div>
+
+        <div class="main-content">
+            <div class="input-section">
+                <div class="unit-selector">
+                    <button class="unit-btn active" data-unit="percent">Percentage (%)</button>
+                    <button class="unit-btn" data-unit="grams">Mass (grams)</button>
+                </div>
+
+                <div class="input-group">
+                    <label>Elemental Composition</label>
+                    <div id="elements-container">
+                        <div class="input-row element-row">
+                            <select class="element-select">
+                                <option value="">Select element...</option>
+                                <option value="H">H - Hydrogen</option>
+                                <option value="C">C - Carbon</option>
+                                <option value="N">N - Nitrogen</option>
+                                <option value="O">O - Oxygen</option>
+                                <option value="F">F - Fluorine</option>
+                                <option value="Na">Na - Sodium</option>
+                                <option value="Mg">Mg - Magnesium</option>
+                                <option value="Al">Al - Aluminium</option>
+                                <option value="Si">Si - Silicon</option>
+                                <option value="P">P - Phosphorus</option>
+                                <option value="S">S - Sulfur</option>
+                                <option value="Cl">Cl - Chlorine</option>
+                                <option value="K">K - Potassium</option>
+                                <option value="Ca">Ca - Calcium</option>
+                                <option value="Fe">Fe - Iron</option>
+                                <option value="Br">Br - Bromine</option>
+                                <option value="I">I - Iodine</option>
+                            </select>
+                            <input type="number" class="amount-input" placeholder="0.0" step="0.01" min="0">
+                            <button class="remove-element" onclick="removeElement(this)" style="display:none;">×</button>
+                        </div>
+                    </div>
+                    <button class="add-element" onclick="addElement()">+ Add Element</button>
+                </div>
+
+                <div class="input-group">
+                    <label>Molar Mass (g/mol) <span style="font-weight: normal; font-size: 0.8em;">(Optional for Molecular Formula)</span></label>
+                    <input type="number" id="molarMass" placeholder="e.g., 180.16" step="0.01" min="1">
+                </div>
+
+                <button class="calculate-btn" onclick="calculateFormula()" id="calculateBtn">Calculate Formula</button>
+            </div>
+
+            <div class="output-section">
+                <div id="results" style="display:none;">
+                    <div class="result-box">
+                        <div style="font-size: 0.9em; opacity: 0.9;">Empirical Formula:</div>
+                        <div class="formula" id="empiricalFormulaDisplay"></div>
+                        <div id="molecularFormulaDisplay" style="margin-top: 10px; font-weight: 600; border-top: 1px solid rgba(255,255,255,0.3); padding-top: 10px;"></div>
+                    </div>
+
+                    <button class="toggle-steps" onclick="toggleSteps()">Show Calculation Steps</button>
+                    <div class="steps" id="calculationSteps"></div>
+
+                    <div class="structure-container">
+                        <h3>Potential Structure</h3>
+                        <div id="structureDiv">
+                             <canvas id="structureCanvas" width="300" height="300"></canvas>
+                        </div>
+                        <div id="structureInfo" style="margin-top: 15px; font-style: italic; font-size: 0.85em; color: #666;"></div>
+                    </div>
+                </div>
+
+                <div id="errorMessage" class="error" style="display:none;"></div>
+                <div id="warningMessage" class="warning" style="display:none;"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const atomicMasses = {
+            'H': 1.008, 'C': 12.011, 'N': 14.007, 'O': 15.999, 'F': 18.998,
+            'Na': 22.990, 'Mg': 24.305, 'Al': 26.982, 'Si': 28.085, 'P': 30.974,
+            'S': 32.065, 'Cl': 35.453, 'K': 39.098, 'Ca': 40.078, 'Fe': 55.845,
+            'Br': 79.904, 'I': 126.904
+        };
+
+        let currentUnit = 'percent';
+        let RDKitModule = null;
+
+        window.initRDKitModule().then(function(instance) {
+            RDKitModule = instance;
+            console.log("RDKit version: " + RDKitModule.version());
+        });
+
+        document.querySelectorAll('.unit-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelector('.unit-btn.active').classList.remove('active');
+                btn.classList.add('active');
+                currentUnit = btn.dataset.unit;
+            });
+        });
+
+        function addElement() {
+            const container = document.getElementById('elements-container');
+            const rows = document.querySelectorAll('.element-row');
+            const newRow = rows[0].cloneNode(true);
+            newRow.querySelector('.element-select').value = '';
+            newRow.querySelector('.amount-input').value = '';
+            newRow.querySelector('.remove-element').style.display = 'block';
+            container.appendChild(newRow);
+        }
+
+        function removeElement(button) {
+            button.closest('.element-row').remove();
+        }
+
+        function toggleSteps() {
+            const steps = document.getElementById('calculationSteps');
+            const btn = document.querySelector('.toggle-steps');
+            if (steps.style.display === 'none' || !steps.style.display) {
+                steps.style.display = 'block';
+                btn.textContent = 'Hide Calculation Steps';
+            } else {
+                steps.style.display = 'none';
+                btn.textContent = 'Show Calculation Steps';
+            }
+        }
+
+        function calculateFormula() {
+            document.getElementById('errorMessage').style.display = 'none';
+            document.getElementById('warningMessage').style.display = 'none';
+            
+            const rows = document.querySelectorAll('.element-row');
+            const data = [];
+            let total = 0;
+
+            for (let row of rows) {
+                const symbol = row.querySelector('.element-select').value;
+                const val = parseFloat(row.querySelector('.amount-input').value);
+                if (!symbol || isNaN(val)) {
+                    showError("Please fill in all element types and amounts.");
+                    return;
+                }
+                data.push({ symbol, amount: val, atomicMass: atomicMasses[symbol] });
+                total += val;
+            }
+
+            if (currentUnit === 'percent' && Math.abs(total - 100) > 0.5) {
+                showWarning(`Note: Percentages sum to ${total.toFixed(2)}%, not 100%.`);
+            }
+
+            // 1. Calculate Moles
+            data.forEach(item => {
+                item.moles = item.amount / item.atomicMass;
+            });
+
+            // 2. Find simplest ratio
+            const minMoles = Math.min(...data.map(d => d.moles));
+            data.forEach(item => {
+                item.ratio = item.moles / minMoles;
+            });
+
+            // 3. Convert to whole numbers
+            let multiplier = 1;
+            const decimals = data.map(d => d.ratio % 1);
+            
+            // Simple logic for common fractions
+            for (let m = 1; m <= 5; m++) {
+                if (data.every(d => Math.abs(Math.round(d.ratio * m) - (d.ratio * m)) < 0.15)) {
+                    multiplier = m;
+                    break;
+                }
+            }
+
+            const empiricalData = data.map(d => ({
+                symbol: d.symbol,
+                count: Math.round(d.ratio * multiplier)
+            }));
+
+            const empFormula = empiricalData.map(d => d.count > 1 ? d.symbol + d.count : d.symbol).join('');
+            const empMass = empiricalData.reduce((sum, d) => sum + (d.count * atomicMasses[d.symbol]), 0);
+
+            // 4. Molecular Formula
+            let molFormula = "";
+            const userMolarMass = parseFloat(document.getElementById('molarMass').value);
+            if (!isNaN(userMolarMass)) {
+                const n = Math.round(userMolarMass / empMass);
+                molFormula = empiricalData.map(d => {
+                    const c = d.count * n;
+                    return c > 1 ? d.symbol + c : d.symbol;
+                }).join('');
+            }
+
+            displayResults(empFormula, molFormula, data, empMass, multiplier);
+            generateStructure(molFormula || empFormula);
+        }
+
+        function displayResults(emp, mol, data, empMass, multiplier) {
+            document.getElementById('results').style.display = 'block';
+            document.getElementById('empiricalFormulaDisplay').innerHTML = formatSubscripts(emp);
+            
+            const molDisplay = document.getElementById('molecularFormulaDisplay');
+            if (mol) {
+                molDisplay.innerHTML = "Molecular Formula: " + formatSubscripts(mol);
+            } else {
+                molDisplay.innerHTML = "";
+            }
+
+            const stepsDiv = document.getElementById('calculationSteps');
+            stepsDiv.innerHTML = `
+                <div class="step"><strong>Step 1: Calculate Moles</strong><br>
+                ${data.map(d => `${d.symbol}: ${d.amount}g / ${d.atomicMass} = ${d.moles.toFixed(4)} mol`).join('<br>')}</div>
+                <div class="step"><strong>Step 2: Divide by smallest value (${data.reduce((min, d) => d.moles < min ? d.moles : min, data[0].moles).toFixed(4)})</strong><br>
+                ${data.map(d => `${d.symbol}: ${d.ratio.toFixed(3)}`).join('<br>')}</div>
+                ${multiplier > 1 ? `<div class="step"><strong>Step 3: Multiply by ${multiplier} to get whole numbers</strong></div>` : ''}
+                <div class="step"><strong>Empirical Mass:</strong> ${empMass.toFixed(3)} g/mol</div>
+            `;
+        }
+
+        function formatSubscripts(formula) {
+            return formula.replace(/(\d+)/g, '<sub>$1</sub>');
+        }
+
+        function showError(msg) {
+            const err = document.getElementById('errorMessage');
+            err.textContent = msg;
+            err.style.display = 'block';
+        }
+
+        function showWarning(msg) {
+            const warn = document.getElementById('warningMessage');
+            warn.textContent = msg;
+            warn.style.display = 'block';
+        }
+
+        function generateStructure(formula) {
+            if (!RDKitModule) return;
+            
+            const info = document.getElementById('structureInfo');
+            const canvas = document.getElementById('structureCanvas');
+            
+            // Try to generate a SMILES from the formula (this is speculative for simple molecules)
+            // For a real app, you'd query a database, but here we provide a logical placeholder
+            // or attempt a simple common mapping.
+            let smiles = "";
+            if (formula === "H2O") smiles = "O";
+            else if (formula === "CO2") smiles = "C(=O)=O";
+            else if (formula === "CH4") smiles = "C";
+            else if (formula === "C2H6O") smiles = "CCO";
+            else if (formula === "C6H12O6") smiles = "C(C1C(C(C(C(O1)O)O)O)O)O";
+            else if (formula === "NaCl") smiles = "[Na+].[Cl-]";
+            else smiles = ""; // RDKit needs SMILES, not just formula
+
+            if (smiles) {
+                const mol = RDKitModule.get_mol(smiles);
+                if (mol) {
+                    mol.draw_to_canvas_with_highlights(canvas, "{}");
+                    info.textContent = `Visualization based on likely SMILES: ${smiles}`;
+                    mol.delete();
+                    return;
+                }
+            }
+            
+            // Fallback for unknown structures
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = "#666";
+            ctx.textAlign = "center";
+            ctx.fillText("Visualizing abstract formula: " + formula, 150, 140);
+            ctx.fillText("Complex 3D prediction requires", 150, 160);
+            ctx.fillText("specific isomer data.", 150, 180);
+            info.textContent = "Geometric isomer not specified. Displaying theoretical composition.";
+        }
+    </script>
+</body>
+</html>
